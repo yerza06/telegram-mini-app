@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой Mini App</title>
+    <!-- Подключаем Tailwind CSS для быстрой стилизации -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 
+      ВАЖНО: Подключаем официальный скрипт Telegram Web App
+      Он должен быть загружен перед вашим основным скриптом.
+    -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <style>
+        /* Telegram передает свои CSS-переменные.
+          Мы можем использовать их для "нативной" темы.
+          var(--tg-theme-bg-color) - основной цвет фона
+          var(--tg-theme-text-color) - основной цвет текста
+          var(--tg-theme-button-color) - цвет кнопки
+          var(--tg-theme-button-text-color) - цвет текста на кнопке
+        */
+        body {
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            margin: 0;
+            padding: 1rem;
+        }
+        .app-container {
+            /* Используем Tailwind для стилизации */
+            @apply w-full max-w-lg mx-auto p-4;
+        }
+        .styled-button {
+            /* Стилизуем кнопки с помощью Tailwind, но используем CSS-переменные Telegram */
+            background-color: var(--tg-theme-button-color, #007aff);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            @apply w-full font-bold py-3 px-4 rounded-lg shadow-md transition-transform duration-150 active:scale-[0.98];
+        }
+        .data-card {
+            @apply bg-white dark:bg-gray-800 p-4 rounded-lg shadow mt-4;
+        }
+        /* Поддержка темной темы, если браузер или Telegram ее выберет */
+        body.dark {
+             background-color: var(--tg-theme-bg-color, #18222d);
+             color: var(--tg-theme-text-color, #ffffff);
+        }
+    </style>
+</head>
+<!-- 
+  Проверяем, включена ли темная тема.
+  Telegram.WebApp.colorScheme вернет 'dark' или 'light'
+-->
+<body class="">
+    
+    <div class="app-container">
+        <h1 class="text-2xl font-bold text-center mb-4">
+            Добро пожаловать в Mini App!
+        </h1>
+        
+        <!-- Карточка для вывода данных о пользователе -->
+        <div id="user-info" class="data-card text-center text-gray-700 dark:text-gray-200">
+            Загрузка данных о пользователе...
+        </div>
+
+        <div class="mt-6 space-y-3">
+            <!-- 
+              Кнопка для отправки данных обратно боту.
+              Бот получит 'message' с полем 'web_app_data'.
+            -->
+            <button id="send-data-btn" class="styled-button">
+                Отправить "Привет" боту
+            </button>
+            
+            <!-- Кнопка для закрытия приложения -->
+            <button id="close-btn" class="styled-button" style="background-color: var(--tg-theme-destructive-text-color, #d9534f);">
+                Закрыть приложение
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Ждем, пока DOM будет полностью загружен
+        document.addEventListener("DOMContentLoaded", () => {
+            
+            // Проверяем, что мы внутри Telegram
+            if (window.Telegram && window.Telegram.WebApp) {
+                const tg = window.Telegram.WebApp;
+
+                // 1. Сообщаем Telegram, что приложение готово
+                tg.ready();
+
+                // 2. Настраиваем тему
+                if (tg.colorScheme === 'dark') {
+                    document.body.classList.add('dark');
+                }
+                
+                // 3. Получаем данные пользователя
+                const userInfoDiv = document.getElementById('user-info');
+                if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+                    const user = tg.initDataUnsafe.user;
+                    userInfoDiv.innerHTML = `
+                        <p class="font-semibold">Здравствуйте, ${user.first_name || ''} ${user.last_name || ''}!</p>
+                        <p class="text-sm">Ваш ID: <code>${user.id}</code></p>
+                        <p class="text-sm">Ваш @username: <code>${user.username || 'не указан'}</code></p>
+                    `;
+                } else {
+                    userInfoDiv.innerText = "Не удалось получить данные пользователя. Вы открыли приложение не из Telegram?";
+                }
+
+                // 4. Настраиваем кнопку "Отправить данные"
+                const sendDataBtn = document.getElementById('send-data-btn');
+                sendDataBtn.addEventListener('click', () => {
+                    const dataToSend = JSON.stringify({ message: "Привет от Mini App!", userId: tg.initDataUnsafe.user?.id });
+                    // Отправляем данные боту
+                    tg.sendData(dataToSend);
+                    // (Опционально) Можно закрыть приложение после отправки
+                    // tg.close();
+                });
+                
+                // 5. Настраиваем кнопку "Закрыть"
+                const closeBtn = document.getElementById('close-btn');
+                closeBtn.addEventListener('click', () => {
+                    // Закрываем Mini App
+                    tg.close();
+                });
+                
+                // 6. (Опционально) Включаем Главную кнопку Telegram
+                tg.MainButton.setText("Главная Кнопка");
+                tg.MainButton.show();
+                tg.MainButton.onClick(() => {
+                    alert("Вы нажали главную кнопку Telegram!");
+                });
+
+            } else {
+                // Это сообщение увидят те, кто откроет URL в обычном браузере
+                document.getElementById('user-info').innerText = "Это приложение предназначено для запуска внутри Telegram.";
+            }
+        });
+    </script>
+</body>
+</html>
